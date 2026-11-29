@@ -41,6 +41,7 @@ namespace castle::nbt::io {
       Nbt parseString(const std::string& name);
       Nbt parseBoolean(const std::string& name);
       Nbt parseNull(const std::string& name);
+      void expect(std::string_view expected);
 
       void skipWhitespace();
 

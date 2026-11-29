@@ -92,11 +92,9 @@ namespace castle::nbt::io {
 
     case 't':
     case 'f':
-      consume();
       return parseBoolean(name);
 
     case 'n':
-      consume();
       return parseNull(name);
 
     default:
@@ -104,7 +102,7 @@ namespace castle::nbt::io {
         return parseNumber(name);
       }
 
-      throw std::runtime_error("Invalid JSON value");
+      throw std::runtime_error(std::string("Invalid JSON value: ") + peek());
     }
   }
 
@@ -151,7 +149,23 @@ namespace castle::nbt::io {
 
   // check what kind of array
   Nbt JsonParser::parseArray(const std::string& name) {
-    return Nbt::makeIntArray("");
+    Nbt list = Nbt::makeList(name);
+    while (!eof()) {
+
+      auto v = parseValue("");
+      v.print();
+      list.append(v);
+      skipWhitespace();
+
+      if (peek() == ',' || peek() == '\n') {
+        consume();
+      }
+      if (peek() == ']') {
+        consume();
+        return list;
+      }
+    }
+    throw std::out_of_range("no end of list");
   }
 
   Nbt JsonParser::parseString(const std::string& name) {
@@ -171,14 +185,27 @@ namespace castle::nbt::io {
     return Nbt::makeString(name, value);
   }
 
-  // make a boolean
-  Nbt JsonParser::parseBoolean(const std::string& name) {
-    return Nbt::makeCompound("");
+  Nbt JsonParser::parseNull(const std::string& name) {
+    expect("null");
+
+    return Nbt::makeByte(name, 0);
   }
 
-  // need a make null
-  Nbt JsonParser::parseNull(const std::string& name) {
-    return Nbt::makeCompound("");
+  Nbt JsonParser::parseBoolean(const std::string& name) {
+    if (peek() == 't') {
+      expect("true");
+      return Nbt::makeByte(name, 1);
+    }
+
+    expect("false");
+    return Nbt::makeByte(name, 0);
+  }
+  void JsonParser::expect(std::string_view expected) {
+    for (const char c : expected) {
+      if (eof() || consume() != c) {
+        throw std::runtime_error(std::format("Expected '{}' at offset {}", expected, _offset));
+      }
+    }
   }
 
   // need to check what kind of number

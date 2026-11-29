@@ -56,6 +56,7 @@ int main(void) {
   /* auto snbt = */ NbtWriter::snbtWriter(root, "temp/player.snbt");
 
   const std::filesystem::path path = "./temp/helloWorld.json";
+  // const std::filesystem::path path = "./temp/list.json";
 
   std::cout << "Working directory: " << std::filesystem::current_path() << '\n';
 
