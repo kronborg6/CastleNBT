@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <iostream>
 #include <iterator>
+#include <limits>
 #include <ostream>
 #include <stdexcept>
 #include <string>
@@ -183,39 +184,90 @@ namespace castle::nbt::io {
   // need to check what kind of number
   Nbt JsonParser::parseNumber(const std::string& name) {
     std::size_t start = _offset;
-    std::string value;
 
     while (!eof()) {
-      char next = consume();
-      if (peek() == '\n' || peek() == ',') {
-        value.assign(_data.begin() + start, _data.begin() + _offset);
+      const char c = peek();
+
+      if ((c >= '0' && c <= '9') || c == '-' || c == '+' || c == '.' || c == 'e' || c == 'E') {
+        consume();
+      } else {
         break;
       }
     }
+
+    const std::string value{_data.substr(start, _offset - start)};
+
     const bool isFloatingPoint = value.find_first_of(".eE") != std::string_view::npos;
 
+    std::size_t parsed = 0;
+
     if (isFloatingPoint) {
-      auto num = std::stod(value);
-      const float floatValue = static_cast<float>(num);
+      auto num = std::stod(value, &parsed);
 
-      if (static_cast<double>(floatValue) == num) {
-        return Nbt::makeFloat(name, floatValue);
+      if (parsed != value.size()) {
+        throw std::invalid_argument("Invalid decimal");
       }
 
-      return Nbt::makeDouble(name, num);
+      return parseDecimal(name, num);
     } else {
-      std::int64_t number = std::stoi(value);
-      if (std::in_range<std::int8_t>(number)) {
-        return Nbt::makeByte(name, static_cast<std::int8_t>(number));
-      }
-      if (std::in_range<std::int16_t>(number)) {
-        return Nbt::makeShort(name, static_cast<std::int16_t>(number));
-      }
-      if (std::in_range<std::int32_t>(number)) {
-        return Nbt::makeInt(name, static_cast<std::int32_t>(number));
+      const auto num = std::stoll(value, &parsed);
+
+      if (parsed != value.size()) {
+        throw std::invalid_argument("Invalid integer");
       }
 
-      return Nbt::makeLong(name, number);
+      return parseInteger(name, num);
     }
+  }
+
+  Nbt JsonParser::parseInteger(const std::string& name, std::int64_t value) {
+    for (const auto type : _options.integerTypes) {
+      switch (type) {
+      case castle::nbt::io::TagType::Byte:
+        if (std::in_range<std::int8_t>(value)) {
+          return Nbt::makeByte(name, static_cast<std::int8_t>(value));
+        }
+        break;
+      case castle::nbt::io::TagType::Short:
+        if (std::in_range<std::int16_t>(value)) {
+          return Nbt::makeShort(name, static_cast<std::int16_t>(value));
+        }
+        break;
+      case castle::nbt::io::TagType::Int:
+        if (std::in_range<std::int32_t>(value)) {
+          return Nbt::makeInt(name, static_cast<std::int32_t>(value));
+        }
+        break;
+      case castle::nbt::io::TagType::Long:
+        if (std::in_range<std::int64_t>(value)) {
+          return Nbt::makeLong(name, static_cast<std::int64_t>(value));
+        }
+        break;
+      default:
+        throw std::invalid_argument("Invalid integaer tag type");
+      }
+    }
+    throw std::out_of_range("Number does not fit any allowed integer type");
+  }
+  Nbt JsonParser::parseDecimal(const std::string& name, double value) {
+    for (const auto type : _options.floatingPointTypes) {
+      switch (type) {
+      case Float:
+        if (value >= std::numeric_limits<float>::lowest() &&
+            value <= std::numeric_limits<float>::max()) {
+          const auto floatValue = static_cast<float>(value);
+
+          if (floatValue != 0.0f || value == 0.0) {
+            return Nbt::makeFloat(name, floatValue);
+          }
+        }
+        break;
+      case Double:
+        return Nbt::makeDouble(name, value);
+      default:
+        throw std::invalid_argument("Invalid floating-point tag type");
+      }
+    }
+    throw std::out_of_range("Number does not fit any allowed decimal type");
   }
 } // namespace castle::nbt::io
