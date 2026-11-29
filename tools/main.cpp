@@ -73,7 +73,7 @@ int main(void) {
 
   std::cout << "Bytes read: " << data.size() << '\n';
   castle::nbt::io::JsonParser p(data);
-  p.print();
+  // p.print();
   auto temp = p.parse();
 
   // std::cout << snbt << "\n";

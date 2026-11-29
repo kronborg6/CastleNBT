@@ -223,6 +223,24 @@ namespace castle::nbt {
         }
       }
 
+      void print() const {
+        std::visit(
+            [](const auto& value) {
+              using T = std::decay_t<decltype(value)>;
+
+              if constexpr (std::is_same_v<T, std::int8_t> || std::is_same_v<T, std::uint8_t>) {
+                std::cout << static_cast<int>(value);
+              } else if constexpr (requires { std::cout << value; }) {
+                std::cout << value;
+              } else {
+                std::cout << "[Complex NBT type]";
+              }
+            },
+            _value);
+
+        std::cout << '\n';
+      }
+
       /**
        * @brief Compile the NBT tag into binary format and append it to output.
        *

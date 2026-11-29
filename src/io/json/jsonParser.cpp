@@ -7,6 +7,7 @@
 #include <ostream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace castle::nbt::io {
 
@@ -99,7 +100,6 @@ namespace castle::nbt::io {
 
     default:
       if (peek() == '-' || (peek() >= '0' && peek() <= '9')) {
-        consume();
         return parseNumber(name);
       }
 
@@ -131,6 +131,8 @@ namespace castle::nbt::io {
 
         itemName.assign(_data.begin() + nameStart, _data.begin() + nameEnd);
         Nbt item = parseValue(itemName);
+        std::cout << "name: " << item.name() << "\nvalue: ";
+        item.print();
         object.add(item);
 
         skipWhitespace();
@@ -164,7 +166,7 @@ namespace castle::nbt::io {
         break;
       }
     }
-    std::cout << "name: " << name << "\nvalue: " << value << std::endl;
+    // std::cout << "name: " << name << "\nvalue: " << value << std::endl;
     return Nbt::makeString(name, value);
   }
 
@@ -180,6 +182,40 @@ namespace castle::nbt::io {
 
   // need to check what kind of number
   Nbt JsonParser::parseNumber(const std::string& name) {
-    return Nbt::makeInt("", 1);
+    std::size_t start = _offset;
+    std::string value;
+
+    while (!eof()) {
+      char next = consume();
+      if (peek() == '\n' || peek() == ',') {
+        value.assign(_data.begin() + start, _data.begin() + _offset);
+        break;
+      }
+    }
+    const bool isFloatingPoint = value.find_first_of(".eE") != std::string_view::npos;
+
+    if (isFloatingPoint) {
+      auto num = std::stod(value);
+      const float floatValue = static_cast<float>(num);
+
+      if (static_cast<double>(floatValue) == num) {
+        return Nbt::makeFloat(name, floatValue);
+      }
+
+      return Nbt::makeDouble(name, num);
+    } else {
+      std::int64_t number = std::stoi(value);
+      if (std::in_range<std::int8_t>(number)) {
+        return Nbt::makeByte(name, static_cast<std::int8_t>(number));
+      }
+      if (std::in_range<std::int16_t>(number)) {
+        return Nbt::makeShort(name, static_cast<std::int16_t>(number));
+      }
+      if (std::in_range<std::int32_t>(number)) {
+        return Nbt::makeInt(name, static_cast<std::int32_t>(number));
+      }
+
+      return Nbt::makeLong(name, number);
+    }
   }
 } // namespace castle::nbt::io
