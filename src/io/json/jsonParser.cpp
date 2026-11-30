@@ -130,8 +130,8 @@ namespace castle::nbt::io {
 
         itemName.assign(_data.begin() + nameStart, _data.begin() + nameEnd);
         Nbt item = parseValue(itemName);
-        std::cout << "name: " << item.name() << "\nvalue: ";
-        item.print();
+        // std::cout << "name: " << item.name() << "\nvalue: ";
+        // item.print();
         object.add(item);
 
         skipWhitespace();
