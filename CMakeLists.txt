@@ -24,6 +24,7 @@ add_library(castleNBT STATIC
     src/writeTag.cpp
     src/io/json/jsonParser.cpp
     src/io/json/reader.cpp
+    src/io/reader.cpp
     src/snbt.cpp
     src/nbt.cpp
 )

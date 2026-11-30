@@ -1,4 +1,5 @@
 #include "../src/io/json/jsonParser.hpp"
+#include "castle/io/reader.hpp"
 #include "castle/reader.hpp"
 #include "castle/writer.hpp"
 #include <castle/lowlevel/readTag.hpp>
@@ -64,18 +65,7 @@ int main(void) {
 
   std::cout << "File exists: " << std::filesystem::exists(path) << '\n';
 
-  std::ifstream stream(path);
-
-  if (!stream.is_open()) {
-    throw std::runtime_error("Failed to open JSON file");
-  }
-
-  std::string data{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
-
-  std::cout << "Bytes read: " << data.size() << '\n';
-  castle::nbt::io::JsonParser p(data);
-  // p.print();
-  auto temp = p.parse();
+  auto nbt = castle::nbt::io::read(path);
 
   // std::cout << snbt << "\n";
 
