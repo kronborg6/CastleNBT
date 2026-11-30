@@ -135,7 +135,8 @@ namespace castle::nbt::io {
         object.add(item);
 
         skipWhitespace();
-        if (peek() != ',') {
+        if (peek() == '}') {
+          consume();
           return object;
         }
         nameStart = -1;
