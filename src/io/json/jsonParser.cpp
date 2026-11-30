@@ -30,7 +30,9 @@ namespace castle::nbt::io {
 
   char JsonParser::peek(const std::uint16_t& forward) const {
     if (eof() || forward >= _data.size() - _offset) {
-      throw std::out_of_range("Unexpected end of input");
+      throw std::out_of_range("Unexpected end of input at position " + std::to_string(_offset) +
+                              ", _data.size: " + std::to_string(_data.size()) +
+                              ", forward: " + std::to_string(forward));
     }
 
     return _data[_offset + forward];
@@ -107,66 +109,78 @@ namespace castle::nbt::io {
   }
 
   Nbt JsonParser::parseObject(const std::string& name) {
-
-    std::ptrdiff_t nameStart = -1;
-    std::ptrdiff_t nameEnd = -1;
-    std::string itemName;
-
-    bool lastItem = false;
-
     Nbt object = Nbt::makeCompound(name);
 
-    while (!eof()) {
-      if (nameStart == -1) {
-        skipWhitespace();
-      }
-
-      char next = consume();
-      if (next == '"' && nameStart == -1) {
-        nameStart = _offset;
-      } else if (next == '"' && nameStart != -1 && peek() == ':') {
-        nameEnd = _offset - 1;
-        consume();
-
-        itemName.assign(_data.begin() + nameStart, _data.begin() + nameEnd);
-        Nbt item = parseValue(itemName);
-        // std::cout << "name: " << item.name() << "\nvalue: ";
-        // item.print();
-        object.add(item);
-
-        skipWhitespace();
-        if (peek() == '}') {
-          consume();
-          return object;
-        }
-        nameStart = -1;
-        nameEnd = -1;
-        itemName.clear();
-      }
+    skipWhitespace();
+    if (peek() == '}') {
+      consume();
+      return object;
     }
 
-    return object;
+    while (true) {
+      skipWhitespace();
+      if (consume() != '"') {
+        throw std::runtime_error("Expected '\"' at offset " + std::to_string(_offset));
+      }
+
+      std::string key;
+      while (true) {
+        char c = consume();
+        if (c == '\\') {
+          key += c;
+          key += consume();
+          continue;
+        }
+        if (c == '"')
+          break;
+        key += c;
+      }
+
+      skipWhitespace();
+      if (consume() != ':') {
+        throw std::runtime_error("Expected ':' at offset " + std::to_string(_offset));
+      }
+
+      skipWhitespace();
+      object.add(parseValue(key));
+
+      skipWhitespace();
+      char c = consume();
+      if (c == '}')
+        return object;
+      if (c != ',') {
+        throw std::runtime_error("Expected ',' or '}' at offset " + std::to_string(_offset) +
+                                 ", got: '" + std::string(1, c) + "' (byte " +
+                                 std::to_string(static_cast<int>(static_cast<unsigned char>(c))) +
+                                 ")");
+      }
+    }
   }
 
-  // check what kind of array
   Nbt JsonParser::parseArray(const std::string& name) {
     Nbt list = Nbt::makeList(name);
-    while (!eof()) {
 
-      auto v = parseValue("");
-      v.print();
-      list.append(v);
+    skipWhitespace();
+    if (peek() == ']') {
+      consume();
+      return list;
+    }
+
+    while (true) {
       skipWhitespace();
+      list.append(parseValue(""));
 
-      if (peek() == ',' || peek() == '\n') {
-        consume();
-      }
-      if (peek() == ']') {
-        consume();
+      skipWhitespace();
+      char c = consume();
+      if (c == ']')
         return list;
+      if (c != ',') {
+        throw std::runtime_error("Expected ',' or ']' at offset " + std::to_string(_offset) +
+                                 ", got: '" + std::string(1, c) + "' (byte " +
+                                 std::to_string(static_cast<int>(static_cast<unsigned char>(c))) +
+                                 ")");
       }
     }
-    throw std::out_of_range("no end of list");
   }
 
   Nbt JsonParser::parseString(const std::string& name) {
